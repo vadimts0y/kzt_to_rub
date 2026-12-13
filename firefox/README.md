@@ -13,8 +13,8 @@ The source code in this archive is the original human-written source code. The f
 The submitted version was built on the following environment:
 
 * **Operating system:** Windows 11 Pro
-* **OS build:** 26200.9168
-* **Node.js:** v24.21.0
+* **OS build:** 26300.9974
+* **Node.js:** v24.22.3
 * **npm:** 11.19.0
 
 Please use the specified Node.js and npm versions to reproduce the build environment as closely as possible.
@@ -38,7 +38,7 @@ Vite uses Rollup and esbuild as part of the build process.
 
 Install:
 
-* Node.js v24.21.0
+* Node.js v24.22.3
 * npm 11.19.0
 
 Verify the installed versions:
@@ -51,7 +51,7 @@ npm --version
 The expected output is:
 
 ```text
-v24.21.0
+v24.22.3
 11.19.0
 ```
 
@@ -93,7 +93,7 @@ The `dist` directory is the build output used to create the submitted Firefox ex
 
 To reproduce the submitted extension from the provided source code:
 
-1. Install Node.js v24.21.0.
+1. Install Node.js v24.22.3.
 2. Verify that npm 11.19.0 is installed.
 3. Open a terminal in the project root.
 4. Install the exact project dependencies:
@@ -124,7 +124,7 @@ The relevant source files are organized as follows:
 ├── manifest.json
 ├── package.json
 ├── package-lock.json
-├── vite.config.js
+├── vite.config.mjs
 └── src/
     ├── background/
     │   └── background.js
@@ -142,7 +142,7 @@ The relevant source files are organized as follows:
 The build configuration is located in:
 
 ```text
-vite.config.js
+vite.config.mjs
 ```
 
 It defines the JavaScript entry points for the extension and the output directory.
@@ -180,15 +180,19 @@ npm ci
 
 ## Runtime Network Request
 
-During normal operation, the extension retrieves exchange-rate data from:
+When the hourly cache expires, the extension tries these sources in order:
 
 ```text
 https://www.cbr-xml-daily.ru/daily_json.js
+https://www.cbr.ru/scripts/XML_daily.asp
+https://api.frankfurter.dev/v2/providers/nbk/rate/kzt/rub
 ```
 
-The extension uses the KZT exchange-rate value returned by this service to convert prices from KZT to RUB.
+The first two sources publish Bank of Russia rates with a nominal quantity of tenge.
+Frankfurter returns the National Bank of Kazakhstan rate for one tenge.
 
-The exchange rate is cached locally by the extension and periodically refreshed.
+The extension normalizes each quote to RUB per 100 KZT and caches its effective date.
+It tries the next source if a request takes over five seconds, fails, or returns an invalid or older quote than the dated cache.
 
 ## Source Code and Build Output
 
@@ -201,7 +205,7 @@ The build process is fully described by:
 ```text
 package.json
 package-lock.json
-vite.config.js
+vite.config.mjs
 ```
 
 Running:
@@ -221,8 +225,8 @@ The intended build environment for the submitted version is:
 
 ```text
 Windows 11 Pro
-OS build 26200.9168
-Node.js v24.21.0
+OS build 26300.9974
+Node.js v24.22.3
 npm 11.19.0
 ```
 

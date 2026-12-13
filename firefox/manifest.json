@@ -1,11 +1,15 @@
 {
   "manifest_version": 3,
   "name": "KZT to RUB Converter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Автоматическая конвертация цен из тенге (₸) в рубли (₽)",
 
   "permissions": ["storage"],
-  "host_permissions": ["https://www.cbr-xml-daily.ru/*"],
+  "host_permissions": [
+    "https://www.cbr-xml-daily.ru/*",
+    "https://www.cbr.ru/*",
+    "https://api.frankfurter.dev/*"
+  ],
 
   "background": {
     "scripts": ["background.js"],

@@ -8,16 +8,16 @@ const rate = 17.7505; // RUB per 100 KZT; fixture, not a live quote.
 const oneHour = 60 * 60 * 1_000;
 const original = '10 000 ₸';
 
-function mockWorker(source, { cacheAge, fetchMode = 'live', storageFails = false } = {}) {
+function mockWorker(source, { cacheAge, cacheDate, fetchMode = 'live', storageFails = false, fetchResponse, timer = setTimeout } = {}) {
     let listener;
     let fetches = 0;
     let mode = fetchMode;
     let stored = cacheAge === undefined ? undefined : {
-        value: rate, timestamp: Date.now() - cacheAge,
+        value: rate, date: cacheDate, timestamp: Date.now() - cacheAge,
     };
 
     runInNewContext(source, {
-        AbortController, setTimeout, clearTimeout,
+        AbortController, setTimeout: timer, clearTimeout,
         console: { error() {} },
         chrome: {
             runtime: { onMessage: { addListener(fn) { listener = fn; } } },
@@ -30,14 +30,15 @@ function mockWorker(source, { cacheAge, fetchMode = 'live', storageFails = false
                 async set(record) { stored = record[key]; },
             } },
         },
-        fetch: async () => {
+        fetch: async (url, options) => {
             fetches++;
+            if (fetchResponse) return fetchResponse(url, options);
             if (mode === 'offline') throw new Error('Offline');
             if (mode === 'http') return { ok: false, status: 503 };
             return {
                 ok: true,
                 async json() {
-                    return { Valute: {
+                    return { Date: '2026-12-12T11:30:00+03:00', Valute: {
                         USD: { Value: 80 },
                         KZT: { Value: mode === 'invalid' ? 'not a number' : rate, Nominal: 100 },
                     } };
@@ -65,14 +66,15 @@ for (const browser of ['chrome', 'firefox']) {
     ));
     const { convertKztToRub, buildDisplay } =
         await import(`data:text/javascript;base64,${converter.toString('base64')}`);
+    const sources = browser === 'firefox' ? 3 : 1;
 
     for (const [name, fixture, expected, fetches] of [
         ['live rate', {}, rate, 1],
         ['fresh cache while offline', { cacheAge: 1_000, fetchMode: 'offline' }, rate, 0],
-        ['offline without cache', { fetchMode: 'offline' }, null, 1],
-        ['offline with expired cache', { cacheAge: 2 * oneHour, fetchMode: 'offline' }, null, 1],
-        ['HTTP error', { fetchMode: 'http' }, null, 1],
-        ['invalid API rate', { fetchMode: 'invalid' }, null, 1],
+        ['offline without cache', { fetchMode: 'offline' }, null, sources],
+        ['offline with expired cache', { cacheAge: 2 * oneHour, fetchMode: 'offline' }, null, sources],
+        ['HTTP error', { fetchMode: 'http' }, null, sources],
+        ['invalid API rate', { fetchMode: 'invalid' }, null, sources],
         ['storage read error', { storageFails: true }, null, 0],
     ]) {
         test(`${browser}: ${name}`, { timeout: 2_000 }, async () => {
@@ -95,6 +97,53 @@ for (const browser of ['chrome', 'firefox']) {
         worker.setMode('live');
         assert.equal(await worker.request(), rate);
         assert.equal(await worker.request(), rate);
-        assert.equal(worker.fetches, 2);
+        assert.equal(worker.fetches, sources + 1);
+    });
+}
+
+const firefox = readFileSync(new URL('../firefox/src/background/background.js', import.meta.url), 'utf8');
+const daily = 'https://www.cbr-xml-daily.ru/daily_json.js';
+const centralBank = 'https://www.cbr.ru/scripts/XML_daily.asp';
+const nationalBank = 'https://api.frankfurter.dev/v2/providers/nbk/rate/kzt/rub';
+
+test('firefox: daily nominal is used; simultaneous tabs share the request', async () => {
+    const worker = mockWorker(firefox, {
+        fetchResponse(url) {
+            assert.equal(url, daily);
+            return { ok: true, json: async () => ({
+                Date: '2026-12-12', Valute: { KZT: { Value: 1.75, Nominal: 10 } },
+            }) };
+        },
+    });
+    assert.deepEqual(await Promise.all([worker.request(), worker.request()]), [17.5, 17.5]);
+    assert.equal(worker.fetches, 1);
+});
+
+for (const [label, change, expected] of [
+    ['valid NBK quote per tenge', {}, 17.5],
+    ['reversed pair', { base: 'RUB', quote: 'KZT' }, null],
+    ['older than the expired cache', { date: '2026-12-10' }, null],
+    ['invalid NBK rate', { rate: 0 }, null],
+]) {
+    test(`firefox: timeout, HTTP error, then ${label}`, { timeout: 2_000 }, async () => {
+        const calls = [];
+        const worker = mockWorker(firefox, {
+            cacheAge: 2 * oneHour, cacheDate: '2026-12-11',
+            timer: callback => setTimeout(callback, 5),
+            fetchResponse(url, { signal }) {
+                calls.push(url);
+                if (url === daily) {
+                    return new Promise((resolve, reject) => {
+                        signal.addEventListener('abort', () => reject(new Error('Timeout')));
+                    });
+                }
+                if (url === centralBank) return { ok: false, status: 503 };
+                return { ok: true, json: async () => ({
+                    base: 'KZT', quote: 'RUB', date: '2026-12-12', rate: 0.175, ...change,
+                }) };
+            },
+        });
+        assert.equal(await worker.request(), expected);
+        assert.deepEqual(calls, [daily, centralBank, nationalBank]);
     });
 }

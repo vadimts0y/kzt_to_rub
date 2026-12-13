@@ -1,6 +1,6 @@
 # Privacy Policy — KZT to RUB Converter
 
-**Last updated:** September 30, 2026
+**Last updated:** December 13, 2026
 
 ## Overview
 
@@ -24,11 +24,13 @@ The extension does not collect:
 
 The extension may request current exchange-rate information from:
 
-https://www.cbr-xml-daily.ru/
+1. https://www.cbr-xml-daily.ru/
+2. https://www.cbr.ru/ (Bank of Russia)
+3. https://api.frankfurter.dev/ (National Bank of Kazakhstan rates)
 
 These requests are used solely to obtain currency exchange-rate data required for the conversion from KZT to RUB.
 
-No personal information is intentionally sent to this service by the extension.
+The extension tries these services in order when it needs a rate. Requests use fixed URLs and omit page content and prices.
 
 ## Local Storage
 

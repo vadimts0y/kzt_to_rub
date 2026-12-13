@@ -1,6 +1,6 @@
 {
   "name": "kzt-to-rub-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Browser extension for converting KZT to RUB",
   "main": "index.js",
   "scripts": {
