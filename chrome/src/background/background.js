@@ -93,14 +93,7 @@ async function getRate() {
         } catch (e) {
             console.error('Failed to fetch rate:', e);
 
-            // fallback к кэшу (даже если TTL истёк)
-            const fallback = await getCachedRate();
-            if (fallback !== null) {
-                return fallback;
-            }
-
-            // последний fallback (приближённое значение)
-            return 0.18;
+            return null;
         } finally {
             pendingRequest = null;
         }
@@ -113,7 +106,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'GET_RATE') {
         getRate()
             .then(sendResponse)
-            .catch(() => sendResponse(0.18));
+            .catch(() => sendResponse(null));
 
         return true; // async response
     }
